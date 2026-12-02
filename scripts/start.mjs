@@ -12,7 +12,9 @@
 
 import { spawn } from 'node:child_process'
 import process from 'node:process'
-import { cpSync, existsSync, mkdirSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { randomBytes } from 'node:crypto'
+import { networkInterfaces } from 'node:os'
 
 /**
  * Put MediaPipe's WebAssembly where the page can actually load it.
@@ -45,6 +47,38 @@ function vendorWasm() {
 }
 
 const writes = process.argv.includes('--writes')
+const mobile = process.argv.includes('--mobile')
+
+/**
+ * The phone's access key, kept in .jarvis-mobile-key (gitignored) so a phone
+ * that has been authorised once stays authorised across restarts. Delete the
+ * file to revoke every phone at once; a new key is made on the next start.
+ */
+function mobileKey() {
+  const file = '.jarvis-mobile-key'
+  try {
+    const saved = readFileSync(file, 'utf8').trim()
+    if (/^[a-z0-9]{16,}$/.test(saved)) return saved
+  } catch {
+    /* none yet */
+  }
+  // 20 characters from a 32-letter alphabet: 100 bits, and still typeable.
+  const alphabet = 'abcdefghijkmnpqrstuvwxyz23456789'
+  const key = [...randomBytes(20)].map((b) => alphabet[b % 32]).join('')
+  writeFileSync(file, key + '\n', { mode: 0o600 })
+  return key
+}
+
+/** This computer's addresses on the local network (and on Tailscale, if any). */
+function lanAddresses() {
+  const out = []
+  for (const list of Object.values(networkInterfaces())) {
+    for (const a of list ?? []) {
+      if (a.family === 'IPv4' && !a.internal) out.push(a.address)
+    }
+  }
+  return out
+}
 
 // A dim label per process, so the interleaved logs stay readable.
 const paint = (tag, colour) => (line) =>
@@ -117,9 +151,27 @@ console.log('\nJ.A.R.V.I.S. starting — the brain and the face.\n')
 run('bridge', 'node', ['bridge/server.mjs'], '36', bridgeEnv)
 // npm is a shell script on most systems; call the vite binary directly so we do
 // not need shell:true (which would break the argument handling above).
-run('face', process.execPath, ['node_modules/vite/bin/vite.js'], '35', {})
+const faceEnv = {}
+if (mobile) {
+  const key = mobileKey()
+  faceEnv.JARVIS_MOBILE = '1'
+  faceEnv.JARVIS_MOBILE_KEY = key
+  const facePort = port || '5173'
+  const addrs = lanAddresses()
+  console.log(
+    '\n  MODO CELULAR — abra no navegador do celular (mesma rede Wi-Fi):\n' +
+      (addrs.length
+        ? addrs.map((a) => `    https://${a}:${facePort}/?chave=${key}`).join('\n')
+        : '    (nenhum endereço de rede encontrado — o computador está conectado ao Wi-Fi?)') +
+      '\n\n  O certificado é autoassinado: no aviso do navegador toque em\n' +
+      '  "Avançado" → "Continuar". A chave fica salva no celular depois do\n' +
+      '  primeiro acesso. Para revogar todos os celulares, apague .jarvis-mobile-key.\n' +
+      '  Não compartilhe este endereço: ele dá acesso ao Jarvis deste computador.\n',
+  )
+}
+run('face', process.execPath, ['node_modules/vite/bin/vite.js'], '35', faceEnv)
 
 console.log(
   '\nWhen it says the dev server is ready, open the URL it prints in Chrome,\n' +
-    'click INITIALISE, and say "Hey Jarvis". Ctrl-C stops everything.\n',
+    'click INICIALIZAR, and say "Jarvis". Ctrl-C stops everything.\n',
 )

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { describe as describeLocation, locationFor, primeLocation } from './lib/location'
+import { keepScreenOn } from './lib/wakelock'
 import { Scene } from './scene/Scene'
 import { Hud } from './ui/Hud'
 import { Boot } from './ui/Boot'
@@ -369,6 +370,8 @@ export default function App() {
     // Ask for the user's position now, while there is a user gesture to
     // hang the permission prompt on, so the first question already has it.
     primeLocation()
+    // On a phone, a locked screen is a deaf assistant.
+    keepScreenOn()
     music.playBoot()
     music.startAmbient()
 
@@ -697,9 +700,30 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey)
 
+    // A phone has no space bar: there, a tap on the empty screen does what
+    // Space does — talk without the wake word, or cut in on an answer. Taps on
+    // blades, buttons and links keep their own meaning. Powering on stays with
+    // the INICIALIZAR button, which already takes a tap.
+    const coarse = matchMedia('(pointer: coarse)')
+    const onTap = (e: PointerEvent) => {
+      if (!coarse.matches || e.pointerType === 'mouse') return
+      const el = e.target as Element | null
+      if (el?.closest('button, a, input, textarea, select, iframe, video, .blades, .blade-carrier, .ignition')) return
+      const phase = store.getState().phase
+      if (phase === 'offline' || phase === 'boot') return
+      if (phase === 'thinking' || phase === 'tooling' || phase === 'speaking') {
+        onSpeechStart()
+        listen(AWAIT_SPEECH_MS)
+      } else if (phase !== 'listening') {
+        onWake('')
+      }
+    }
+    window.addEventListener('pointerup', onTap)
+
     return () => {
       cancelAnimationFrame(raf)
       window.removeEventListener('keydown', onKey)
+      window.removeEventListener('pointerup', onTap)
       clearIdle()
       if (voicePoll.current) clearInterval(voicePoll.current)
       voice.current?.stop()

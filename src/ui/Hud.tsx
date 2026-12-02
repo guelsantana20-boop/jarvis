@@ -312,7 +312,7 @@ export function Hud() {
 
       <footer className="hud-bottom">
         <span className="hint">
-          diga <b>“jarvis”</b> · <kbd>Espaço</kbd> para falar · <kbd>G</kbd> mãos
+          diga <b>“jarvis”</b> · <kbd>Espaço</kbd> ou toque na tela para falar · <kbd>G</kbd> mãos
           {voice && (
             <>
               {' · '}

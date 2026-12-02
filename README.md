@@ -82,6 +82,40 @@ Click **INITIALISE**, allow the microphone when asked, and say **"Hey Jarvis"**.
 
 ---
 
+## Usar pelo celular
+
+O cérebro continua no computador; o celular vira a tela, o microfone e o
+alto-falante. Os dois precisam estar na **mesma rede Wi-Fi** (ou na mesma
+Tailscale).
+
+```bash
+npm run mobile            # ou: npm run mobile -- --writes
+```
+
+1. O terminal mostra um endereço como
+   `https://192.168.0.15:5173/?chave=<sua-chave>`. Abra-o no **Chrome do
+   celular** (Android) — o Safari do iPhone tem reconhecimento de voz bem mais
+   limitado.
+2. O certificado é autoassinado: no aviso, toque em **Avançado → Continuar**.
+3. Toque em **INICIALIZAR** e permita microfone e localização.
+4. Diga **"Jarvis"**, ou toque na tela vazia para falar sem a palavra de ativação.
+
+Como é protegido:
+
+- A bridge **continua só no computador** (127.0.0.1). O servidor da interface
+  repassa `/bridge` para ela; nada novo fica exposto na rede.
+- Qualquer acesso vindo da rede precisa da chave. No primeiro acesso ela vira um
+  cookie no celular e sai da barra de endereço. Sem ela, páginas, arquivos e o
+  WebSocket respondem 401.
+- A chave fica em `.jarvis-mobile-key` (fora do git). Apague o arquivo para
+  revogar todos os celulares; uma chave nova é criada no próximo início.
+- Não compartilhe o endereço com a chave: quem o tiver controla o Jarvis deste
+  computador.
+
+No celular, a tela é mantida acesa enquanto o Jarvis está aberto, porque com a
+tela bloqueada o navegador desliga o microfone. Se o Chrome pausar o
+reconhecimento ao trocar de app, volte para a aba e toque na tela.
+
 ## How it works
 
 JARVIS is two processes. The browser is the face and the voice; the bridge is

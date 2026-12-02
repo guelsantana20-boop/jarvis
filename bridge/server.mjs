@@ -852,7 +852,15 @@ const handleRequest = async (req, res) => {
     const target = asked.searchParams.get('url') ?? ''
     const mode = asked.searchParams.get('mode') === 'live' ? 'live' : 'reader'
     try {
-      const page = await renderPage(target, mode, `http://localhost:${PORT}`)
+      // Through the mobile relay, the phone reaches the bridge at
+      // https://<computer>:5173/bridge rather than at localhost, and image
+      // links in a rendered page must use that address. Only the relay sets
+      // the header, and the bridge is reachable only from loopback.
+      const relayed = String(req.headers['x-jarvis-public-base'] ?? '')
+      const base = /^https:\/\/[a-z0-9.\-[\]:]+\/bridge$/i.test(relayed)
+        ? relayed
+        : `http://localhost:${PORT}`
+      const page = await renderPage(target, mode, base)
       res.writeHead(200, { ...cors, ...page.headers })
       return res.end(page.body)
     } catch (err) {
