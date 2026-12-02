@@ -65,7 +65,8 @@ const newId = () =>
 /** The same mishearings voice.ts accepts for the wake word — otherwise a turn
  *  that woke him as "travis" gets that word sent on to the model as a question. */
 const NAME = '(?:jarvis|jarvys|jervis|travis|jarviss|java\'s|jarv|jarbas|jarves|jarvas|javis)'
-/** Greetings that may come before his name, in English and Portuguese. */
+/** Not needed to wake him — "Jarvis" alone does that — but if someone says
+ *  "oi Jarvis" anyway, the greeting must not reach the model as a question. */
 const GREET = '(?:hey|hi|ok|okay|yo|ei|oi|olá|ola|ô|e aí)'
 /** A bare vocative — "Jarvis", "hey jarvis" — with nothing asked. */
 const BARE_NAME = new RegExp(`^${GREET}?[\\s,]*${NAME}[\\s,.!?]*$`, 'i')

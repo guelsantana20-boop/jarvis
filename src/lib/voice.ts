@@ -65,11 +65,9 @@ export type Voice = {
 const WAKE_DEBOUNCE = 1500
 
 /**
- * His name, and the only wake phrase.
- *
- * The optional prefix is genuinely optional: addressing him by name alone is
- * correct, and during an answer "Jarvis" on its own is the natural way to cut
- * in. The negative lookahead keeps possessives ("Jarvis's job") from waking him.
+ * His name, and the only wake phrase: "Jarvis", on its own, with no greeting
+ * in front. During an answer "Jarvis" is also the natural way to cut in. The
+ * negative lookahead keeps possessives ("Jarvis's job") from waking him.
  *
  * The alternates are not padding. "Jarvis" is not in a general dictation
  * model's high-frequency vocabulary, and Chrome routinely returns Travis,
@@ -78,7 +76,7 @@ const WAKE_DEBOUNCE = 1500
  * indication why. Better a rare false wake than a name that does not answer.
  */
 const WAKE =
-  /(?:\b(?:hey|hi|ok|okay|yo|ei|oi|olá|ola|ô|e aí)\b)?\s*\b(?:jarvis|jarvys|jervis|jarvis's|travis|jarviss|java's|jarv|jarbas|jarves|jarvas|javis)\b(?!'s)/i
+  /\b(?:jarvis|jarvys|jervis|jarvis's|travis|jarviss|java's|jarv|jarbas|jarves|jarvas|javis)\b(?!'s)/i
 
 /** Everything after the wake phrase, which is usually the actual command. */
 function afterWake(text: string): string {

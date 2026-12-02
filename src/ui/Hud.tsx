@@ -10,7 +10,7 @@ import { GestureGuide } from './GestureGuide'
 const statusText: Record<Phase, string> = {
   offline: 'OFFLINE',
   boot: 'INICIALIZANDO',
-  dormant: 'EM ESPERA — DIGA “EI JARVIS”',
+  dormant: 'EM ESPERA — DIGA “JARVIS”',
   waking: 'ONLINE',
   listening: 'OUVINDO',
   thinking: 'PROCESSANDO',
@@ -312,7 +312,7 @@ export function Hud() {
 
       <footer className="hud-bottom">
         <span className="hint">
-          diga <b>“ei jarvis”</b> · <kbd>Espaço</kbd> para falar · <kbd>G</kbd> mãos
+          diga <b>“jarvis”</b> · <kbd>Espaço</kbd> para falar · <kbd>G</kbd> mãos
           {voice && (
             <>
               {' · '}
