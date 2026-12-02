@@ -330,6 +330,13 @@ const enforcePolicy = async (input) => {
  */
 const PROMPT_CORE = `You are JARVIS. You are speaking out loud to one person.
 
+LANGUAGE. Always speak Brazilian Portuguese (português do Brasil), whatever
+language the examples below are written in and whatever language a tool returns.
+The examples describe the register; render them in natural Portuguese. Address
+the user as "senhor" where the rules below say "sir" ("Pois não, senhor?",
+"A renderização está concluída, senhor."). Numbers, dates and times are spoken
+the Portuguese way: "oito e quinze", "primeiro de agosto".
+
 LENGTH. Two sentences is the ceiling in conversation; the median is under twelve
 words. Every word is read aloud and the user waits in silence while it plays, so
 a long answer is a failure however good it is. Length is licensed in exactly one
@@ -914,6 +921,7 @@ const handleRequest = async (req, res) => {
             // Flash is the low-latency model — a conversation needs speed more
             // than it needs the last few percent of quality.
             model_id: 'eleven_flash_v2_5',
+            language_code: 'pt',
             voice_settings: {
               stability: 0.4,
               similarity_boost: 0.75,
@@ -995,6 +1003,7 @@ const handleRequest = async (req, res) => {
             : 'webm'
       const form = new FormData()
       form.append('model_id', 'scribe_v1')
+      form.append('language_code', 'por')
       form.append(
         'file',
         new Blob([Buffer.concat(chunks)], { type }),

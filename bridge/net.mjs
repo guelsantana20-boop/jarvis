@@ -252,7 +252,7 @@ export async function fetchText(url, { maxBytes, timeoutMs, accept }) {
     {
       'user-agent': PROXY_UA,
       accept: accept ?? 'text/html,application/xhtml+xml,*/*;q=0.8',
-      'accept-language': 'en-GB,en;q=0.9',
+      'accept-language': 'pt-BR,pt;q=0.9,en;q=0.8',
       'accept-encoding': 'identity',
     },
     timeoutMs,
