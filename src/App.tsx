@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { describe as describeLocation, locationFor, primeLocation } from './lib/location'
 import { Scene } from './scene/Scene'
 import { Hud } from './ui/Hud'
 import { Boot } from './ui/Boot'
@@ -149,7 +150,13 @@ export default function App() {
     let filled = false
 
     try {
-      const { text } = await ask(said, history.current, {
+      // The user's coordinates ride along as a context line the model reads
+      // but the HUD transcript never shows. Refreshed for weather and
+      // "near me" questions; otherwise the last known fix.
+      const fix = await locationFor(said)
+      if (stale()) return
+      const prompt = fix ? `${said}\n\n${describeLocation(fix)}` : said
+      const { text } = await ask(prompt, history.current, {
         onText: (delta) => {
           if (stale()) return
           if (!started) {
@@ -358,6 +365,9 @@ export default function App() {
     // The score. Must be started from inside this click handler for the same
     // reason as the rest of the audio.
     music.enable()
+    // Ask for the user's position now, while there is a user gesture to
+    // hang the permission prompt on, so the first question already has it.
+    primeLocation()
     music.playBoot()
     music.startAmbient()
 

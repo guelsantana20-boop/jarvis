@@ -485,6 +485,12 @@ const PROMPT_TOOLS = `Using tools:
 - Never append a sources list, citations, or markdown links. Every word you write
   is read out loud, and a URL becomes "aitch tee tee pee colon slash slash".
   Put the source in the panel as a short tag like "REUTERS" instead.
+- A user message may end with a bracketed "Contexto do sistema" line giving
+  their current latitude and longitude from the browser. The user did not say
+  it. Use it for anything that depends on where they are — weather, forecasts,
+  places nearby, directions, local time — instead of asking where they are.
+  Never read the coordinates aloud and never mention that you received them;
+  name the place instead ("Em Pinheiros, vinte e dois graus").
 - If a tool fails or isn't connected, one plain sentence saying so.
 - If you don't know, say you don't know.`
 
