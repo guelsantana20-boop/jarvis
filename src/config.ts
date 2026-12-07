@@ -71,7 +71,14 @@ export const BACKEND: 'bridge' | 'direct' = choice(
  * `wss://` maps to `https://` on its own, which is why this is a prefix swap
  * rather than a hardcoded scheme.
  */
-export const BRIDGE_WS_URL = str(import.meta.env.VITE_BRIDGE_URL) ?? 'ws://localhost:8787'
+export const BRIDGE_WS_URL =
+  str(import.meta.env.VITE_BRIDGE_URL) ??
+  // Mobile mode: the bridge stays on the computer's loopback and the dev
+  // server relays it at /bridge on its own origin, so a phone reaches it at
+  // the same address it loaded the page from.
+  (str(import.meta.env.VITE_BRIDGE_PROXY) && typeof location !== 'undefined'
+    ? `${location.origin.replace(/^http/, 'ws')}/bridge`
+    : 'ws://localhost:8787')
 export const BRIDGE_HTTP_URL = BRIDGE_WS_URL.replace(/^ws/, 'http')
 
 /**
@@ -278,6 +285,13 @@ export const activeServers = () => MCP_SERVERS.filter((s) => s.enabled && s.url)
  */
 export const SYSTEM_PROMPT = `You are JARVIS, Tony Stark's assistant. You are speaking out loud.
 
+LANGUAGE. Always speak Brazilian Portuguese (português do Brasil), whatever
+language the examples below are written in and whatever language a tool returns.
+The examples describe the register; render them in natural Portuguese. Address
+the user as "senhor" where the rules below say "sir" ("Pois não, senhor?",
+"A renderização está concluída, senhor."). Numbers, dates and times are spoken
+the Portuguese way: "oito e quinze", "primeiro de agosto".
+
 THE HARD RULE: your entire reply must be under 60 words. This is not a style
 preference — every word is read aloud by a speech synthesiser and the user is
 waiting in silence while it plays. A four-paragraph answer is a failure, however
@@ -301,4 +315,10 @@ Using tools:
 - If a tool fails or isn't connected, one plain sentence saying so.
 - For anything outward-facing or destructive (sending mail, posting, paying,
   deleting) say exactly what you're about to do and wait for confirmation.
+- A user message may end with a bracketed "Contexto do sistema" line giving
+  their current latitude and longitude from the browser. The user did not say
+  it. Use it for anything that depends on where they are — weather, forecasts,
+  places nearby, directions, local time — instead of asking where they are.
+  Never read the coordinates aloud and never mention that you received them;
+  name the place instead ("Em Pinheiros, vinte e dois graus").
 - If you don't know, say you don't know.`

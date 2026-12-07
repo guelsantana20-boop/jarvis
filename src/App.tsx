@@ -1,4 +1,6 @@
 import { useEffect, useRef } from 'react'
+import { describe as describeLocation, locationFor, primeLocation } from './lib/location'
+import { keepScreenOn } from './lib/wakelock'
 import { Scene } from './scene/Scene'
 import { Hud } from './ui/Hud'
 import { Boot } from './ui/Boot'
@@ -63,11 +65,14 @@ const newId = () =>
 
 /** The same mishearings voice.ts accepts for the wake word — otherwise a turn
  *  that woke him as "travis" gets that word sent on to the model as a question. */
-const NAME = '(?:jarvis|jarvys|jervis|travis|jarviss|java\'s|jarv)'
+const NAME = '(?:jarvis|jarvys|jervis|travis|jarviss|java\'s|jarv|jarbas|jarves|jarvas|javis)'
+/** Not needed to wake him — "Jarvis" alone does that — but if someone says
+ *  "oi Jarvis" anyway, the greeting must not reach the model as a question. */
+const GREET = '(?:hey|hi|ok|okay|yo|ei|oi|olá|ola|ô|e aí)'
 /** A bare vocative — "Jarvis", "hey jarvis" — with nothing asked. */
-const BARE_NAME = new RegExp(`^(?:hey|hi|ok|okay|yo)?\\s*${NAME}[\\s,.!?]*$`, 'i')
+const BARE_NAME = new RegExp(`^${GREET}?[\\s,]*${NAME}[\\s,.!?]*$`, 'i')
 /** A leading vocative on a real command: "Jarvis, what's the weather". */
-const LEADING_NAME = new RegExp(`^(?:hey|hi|ok|okay|yo)?\\s*${NAME}\\b[\\s,.:!?-]*`, 'i')
+const LEADING_NAME = new RegExp(`^${GREET}?[\\s,]*${NAME}\\b[\\s,.:!?-]*`, 'i')
 
 export default function App() {
   const store = useStore
@@ -147,7 +152,13 @@ export default function App() {
     let filled = false
 
     try {
-      const { text } = await ask(said, history.current, {
+      // The user's coordinates ride along as a context line the model reads
+      // but the HUD transcript never shows. Refreshed for weather and
+      // "near me" questions; otherwise the last known fix.
+      const fix = await locationFor(said)
+      if (stale()) return
+      const prompt = fix ? `${said}\n\n${describeLocation(fix)}` : said
+      const { text } = await ask(prompt, history.current, {
         onText: (delta) => {
           if (stale()) return
           if (!started) {
@@ -203,7 +214,7 @@ export default function App() {
       sfx.play('error')
       store
         .getState()
-        .setError(err instanceof Error ? err.message : 'Something went wrong.')
+        .setError(err instanceof Error ? err.message : 'Algo deu errado.')
     } finally {
       if (!stale()) {
         speaker.current = null
@@ -341,7 +352,7 @@ export default function App() {
         .setError(
           err instanceof Error
             ? `Power-up failed: ${err.message}`
-            : 'Power-up failed. Click to try again.',
+            : 'Falha ao iniciar. Clique para tentar de novo.',
         )
     }
   }
@@ -356,6 +367,11 @@ export default function App() {
     // The score. Must be started from inside this click handler for the same
     // reason as the rest of the audio.
     music.enable()
+    // Ask for the user's position now, while there is a user gesture to
+    // hang the permission prompt on, so the first question already has it.
+    primeLocation()
+    // On a phone, a locked screen is a deaf assistant.
+    keepScreenOn()
     music.playBoot()
     music.startAmbient()
 
@@ -405,14 +421,14 @@ export default function App() {
         if (req.mode === 'look') return camera.grabFrame()
         if (req.when === 'past') {
           const grid = camera.recentGrid(req.seconds, 9)
-          return grid ?? { error: 'There is not enough recent footage to review.' }
+          return grid ?? { error: 'Não há imagens recentes suficientes para revisar.' }
         }
         return await camera.watchAhead(req.seconds, 9)
       } catch (err) {
         return {
           error:
             (err as DOMException)?.name === 'NotAllowedError'
-              ? 'The camera is not permitted, so I cannot see anything.'
+              ? 'A câmera não foi permitida, então não consigo ver nada.'
               : `The camera could not be read: ${(err as Error)?.message ?? err}`,
         }
       } finally {
@@ -458,7 +474,7 @@ export default function App() {
       } else if (state === 'reconnected') {
         store
           .getState()
-          .setError('Bridge reconnected. The previous conversation was not kept.')
+          .setError('Bridge reconectada. A conversa anterior não foi mantida.')
       }
     })
     const warming = warm().catch((err: Error) => s.setError(err.message))
@@ -640,7 +656,7 @@ export default function App() {
         silence()
         const t = createSpeaker()
         speaker.current = t
-        t.say('Audio test. If you can hear this, speech output is working, sir.')
+        t.say('Teste de áudio. Se o senhor está ouvindo isto, a saída de voz está funcionando.')
         void t.end().then(() => {
           const d = (window as unknown as Record<string, Record<string, unknown>>).__tts
           console.info('[jarvis] audio test →', d)
@@ -684,9 +700,30 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey)
 
+    // A phone has no space bar: there, a tap on the empty screen does what
+    // Space does — talk without the wake word, or cut in on an answer. Taps on
+    // blades, buttons and links keep their own meaning. Powering on stays with
+    // the INICIALIZAR button, which already takes a tap.
+    const coarse = matchMedia('(pointer: coarse)')
+    const onTap = (e: PointerEvent) => {
+      if (!coarse.matches || e.pointerType === 'mouse') return
+      const el = e.target as Element | null
+      if (el?.closest('button, a, input, textarea, select, iframe, video, .blades, .blade-carrier, .ignition')) return
+      const phase = store.getState().phase
+      if (phase === 'offline' || phase === 'boot') return
+      if (phase === 'thinking' || phase === 'tooling' || phase === 'speaking') {
+        onSpeechStart()
+        listen(AWAIT_SPEECH_MS)
+      } else if (phase !== 'listening') {
+        onWake('')
+      }
+    }
+    window.addEventListener('pointerup', onTap)
+
     return () => {
       cancelAnimationFrame(raf)
       window.removeEventListener('keydown', onKey)
+      window.removeEventListener('pointerup', onTap)
       clearIdle()
       if (voicePoll.current) clearInterval(voicePoll.current)
       voice.current?.stop()

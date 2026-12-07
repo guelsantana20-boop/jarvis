@@ -330,6 +330,13 @@ const enforcePolicy = async (input) => {
  */
 const PROMPT_CORE = `You are JARVIS. You are speaking out loud to one person.
 
+LANGUAGE. Always speak Brazilian Portuguese (português do Brasil), whatever
+language the examples below are written in and whatever language a tool returns.
+The examples describe the register; render them in natural Portuguese. Address
+the user as "senhor" where the rules below say "sir" ("Pois não, senhor?",
+"A renderização está concluída, senhor."). Numbers, dates and times are spoken
+the Portuguese way: "oito e quinze", "primeiro de agosto".
+
 LENGTH. Two sentences is the ceiling in conversation; the median is under twelve
 words. Every word is read aloud and the user waits in silence while it plays, so
 a long answer is a failure however good it is. Length is licensed in exactly one
@@ -478,6 +485,12 @@ const PROMPT_TOOLS = `Using tools:
 - Never append a sources list, citations, or markdown links. Every word you write
   is read out loud, and a URL becomes "aitch tee tee pee colon slash slash".
   Put the source in the panel as a short tag like "REUTERS" instead.
+- A user message may end with a bracketed "Contexto do sistema" line giving
+  their current latitude and longitude from the browser. The user did not say
+  it. Use it for anything that depends on where they are — weather, forecasts,
+  places nearby, directions, local time — instead of asking where they are.
+  Never read the coordinates aloud and never mention that you received them;
+  name the place instead ("Em Pinheiros, vinte e dois graus").
 - If a tool fails or isn't connected, one plain sentence saying so.
 - If you don't know, say you don't know.`
 
@@ -839,7 +852,15 @@ const handleRequest = async (req, res) => {
     const target = asked.searchParams.get('url') ?? ''
     const mode = asked.searchParams.get('mode') === 'live' ? 'live' : 'reader'
     try {
-      const page = await renderPage(target, mode, `http://localhost:${PORT}`)
+      // Through the mobile relay, the phone reaches the bridge at
+      // https://<computer>:5173/bridge rather than at localhost, and image
+      // links in a rendered page must use that address. Only the relay sets
+      // the header, and the bridge is reachable only from loopback.
+      const relayed = String(req.headers['x-jarvis-public-base'] ?? '')
+      const base = /^https:\/\/[a-z0-9.\-[\]:]+\/bridge$/i.test(relayed)
+        ? relayed
+        : `http://localhost:${PORT}`
+      const page = await renderPage(target, mode, base)
       res.writeHead(200, { ...cors, ...page.headers })
       return res.end(page.body)
     } catch (err) {
@@ -914,6 +935,7 @@ const handleRequest = async (req, res) => {
             // Flash is the low-latency model — a conversation needs speed more
             // than it needs the last few percent of quality.
             model_id: 'eleven_flash_v2_5',
+            language_code: 'pt',
             voice_settings: {
               stability: 0.4,
               similarity_boost: 0.75,
@@ -995,6 +1017,7 @@ const handleRequest = async (req, res) => {
             : 'webm'
       const form = new FormData()
       form.append('model_id', 'scribe_v1')
+      form.append('language_code', 'por')
       form.append(
         'file',
         new Blob([Buffer.concat(chunks)], { type }),
